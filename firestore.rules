@@ -1,0 +1,52 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {userId}
+// Fields:
+//   - uid: string (required) - Firebase Auth UID
+//   - displayName: string (optional) - User's name
+//   - photoURL: string (optional) - User's avatar
+//   - balance: number (required) - Current cash
+//   - netWorth: number (required) - Total assets + cash - loans
+//   - month: number (optional) - Current game month
+//   - lastUpdated: timestamp (required) - Last sync time
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'balance', 'netWorth', 'lastUpdated']) &&
+             data.uid is string &&
+             data.balance is number &&
+             data.netWorth is number &&
+             data.lastUpdated is timestamp;
+    }
+
+    match /users/{userId} {
+      // Anyone can read rankings
+      allow read: if isAuthenticated();
+      
+      // Users can only write their own data
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && 
+                    request.resource.data.uid == resource.data.uid;
+    }
+
+    match /test/connection {
+      allow read: if true;
+    }
+  }
+}
